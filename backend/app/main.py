@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     logger.info("=" * 80)
     logger.info("Starting UNIFIND API...")
     logger.info(f"Environment: {settings.ENVIRONMENT}")
-    logger.info(f"Version: 2.1.0")
+    logger.info("Version: 2.1.0")
     logger.info("=" * 80)
 
     # Initialize Firebase
@@ -77,7 +77,9 @@ async def lifespan(app: FastAPI):
         logger.info("Validating production security configuration...")
         if "*" in settings.CORS_ORIGINS:
             raise ValueError("CORS wildcard (*) not allowed in production")
-        if not all(origin.startswith("https://") for origin in settings.cors_origins_list):
+        if not all(
+            origin.startswith("https://") for origin in settings.cors_origins_list
+        ):
             logger.warning("⚠ Production CORS origins should use HTTPS")
         logger.info("✓ Security configuration validated")
 
@@ -116,7 +118,7 @@ async def lifespan(app: FastAPI):
     shutdown_start = time.time()
     logger.info("=" * 80)
     logger.info("Shutting down UNIFIND API...")
-
+    
     # Log audit event
     audit_logger.log_admin_event(
         event_type=AuditEventType.ADMIN_CONFIG_CHANGED,
@@ -161,9 +163,15 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 # Register custom exception handlers
-app.add_exception_handler(UniFindException, exception_handler.unifind_exception_handler)
-app.add_exception_handler(HTTPException, exception_handler.http_exception_handler)
-app.add_exception_handler(RequestValidationError, exception_handler.validation_exception_handler)
+app.add_exception_handler(
+    UniFindException, exception_handler.unifind_exception_handler
+)
+app.add_exception_handler(
+    HTTPException, exception_handler.http_exception_handler
+)
+app.add_exception_handler(
+    RequestValidationError, exception_handler.validation_exception_handler
+)
 app.add_exception_handler(Exception, exception_handler.unhandled_exception_handler)
 
 # Observability Middleware (MUST be early in chain)
@@ -195,15 +203,12 @@ app.add_middleware(
 # GZip Compression - compress responses > 1KB
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-
 # Remove old request logging middleware - now handled by ObservabilityMiddleware
 # The ObservabilityMiddleware provides enhanced tracking with correlation IDs,
 # distributed tracing, metrics, and error tracking
 
-
 # Global exception handlers (legacy - now using centralized exception handler)
 # Keeping for backward compatibility but handlers are registered above
-
 
 # Include refactored routers with /api prefix (canonical)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
@@ -231,9 +236,9 @@ app.include_router(need_board.router, prefix="/api", tags=["need-board"])
 # - v3.0.0: Compatibility routes removed entirely
 # ============================================================================
 
-
 # Deprecation warning middleware for compatibility routes
 from fastapi import Request
+
 
 @app.middleware("http")
 async def compatibility_deprecation_middleware(request: Request, call_next):
@@ -335,7 +340,9 @@ async def readiness_check():
     result = await health_checker.check_readiness()
 
     if not result["ready"]:
-        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=result)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=result
+        )
 
     return result
 
@@ -349,7 +356,9 @@ async def detailed_health_check():
     result = await health_checker.check_health(include_details=True)
 
     if result["status"] == "unhealthy":
-        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=result)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=result
+        )
 
     return result
 
@@ -357,7 +366,26 @@ async def detailed_health_check():
 @app.get("/api/health")
 async def api_health_check():
     """API health check endpoint for monitoring."""
-    return {"status": "ok", "version": "2.1.0", "environment": settings.ENVIRONMENT}
+    return {
+        "status": "ok",
+        "version": "2.1.0",
+        "environment": settings.ENVIRONMENT,
+    }
+
+
+@app.get("/api/live-check", include_in_schema=False)
+@app.head("/api/live-check")
+async def api_live_check():
+    """
+    Lightweight liveness check for uptime monitoring.
+
+    HEAD returns JSON-compatible response metadata with no response body,
+    while GET returns the same JSON payload for manual/API verification.
+    """
+    return {
+        "status": "ok",
+        "message": "UNIFIND API is live",
+    }
 
 
 @app.get("/api/metrics")
